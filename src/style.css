@@ -173,7 +173,7 @@ details>p {margin:4px 0 8px;padding-inline:4px}
 .bubble.doctor {align-self:end;background:var(--soft);border-radius:10px 0 10px 10px}
 .bubble.document {border:1px solid var(--line);border-radius:9px}
 .typing-in p {animation:read-in .42s steps(9,end) both}
-@keyframes read-in {from {clip-path:inset(0 100% 0 0);opacity:.55}to {clip-path:inset(0);opacity:1}}
+@keyframes read-in {from {clip-path:inset(0 100% 0 0)}to {clip-path:inset(0)}}
 .choice-list {display:grid;gap:7px}
 .choice {display:flex;flex-wrap:wrap;align-items:center;column-gap:9px;row-gap:2px;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;text-align:left;padding:9px 12px;font-size:.91rem;overflow-wrap:anywhere}
 .choice>small {flex-basis:100%;color:var(--muted)}
@@ -201,7 +201,7 @@ dialog::backdrop {background:#182720bd;backdrop-filter:blur(4px)}
 .furniture-plants {height:29%;width:11%;bottom:17%;left:31%;background:#506c51;clip-path:polygon(39% 66%,10% 47%,15% 34%,44% 51%,37% 19%,50% 0,61% 29%,55% 52%,78% 27%,91% 31%,89% 52%,61% 70%,76% 74%,69% 100%,36% 100%,28% 74%)}
 .furniture-archive {background:#745e47;border:3px solid #8e765a;box-shadow:inset 0 0 0 5px #9a8063;width:13%;height:13%;bottom:32%;left:22%}
 :root[data-motion=yes] .surface>* {animation:arrive .24s ease-out both}
-@keyframes arrive {from {opacity:.72;transform:translateY(3px)}to {opacity:1;transform:translateY(0)}}
+@keyframes arrive {from {transform:translateY(3px)}to {transform:translateY(0)}}
 :root[data-motion=no] * {animation:none!important;scroll-behavior:auto!important}
 @media (prefers-reduced-motion:reduce) {* {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media (max-width:1150px) {
