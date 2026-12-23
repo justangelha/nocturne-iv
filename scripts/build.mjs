@@ -26,11 +26,16 @@ async function inventory(dir) {
   return (await Promise.all(entries.map(e=>e.isDirectory()?inventory(join(dir,e.name)):join(dir,e.name)))).flat();
 }
 const files=(await inventory(dist)).filter(path=>!path.endsWith('.nojekyll')).sort();
+const urls=files.map(p=>'./'+relative(dist,p).replaceAll('\\','/'));
+const portraits=urls.filter(url=>url.startsWith('./assets/portraits/'));
+const pack=JSON.stringify(Object.fromEntries(await Promise.all(portraits.map(async url=>[url,await readFile(join(dist,url),'utf8')]))));
+await writeFile(join(dist,'assets/portrait-cache.json'),pack);
 const hash=createHash('sha256');
 for(const path of files) hash.update(await readFile(path));
+hash.update(pack);
 if(process.env.NOCTURNE_BUILD_TAG) hash.update(process.env.NOCTURNE_BUILD_TAG);
 const version=hash.digest('hex').slice(0,16);
-const manifest=['./',...files.map(p=>'./'+relative(dist,p).replaceAll('\\','/'))];
+const manifest=['./',...urls.filter(url=>!portraits.includes(url))];
 const worker=await readFile(join(root,'scripts/sw.template.js'),'utf8');
-await writeFile(join(dist,'sw.js'),worker.replace('__VERSION__',version).replace('__FILES__',JSON.stringify(manifest)));
-console.log('Production '+version+': '+files.length+' cached assets.');
+await writeFile(join(dist,'sw.js'),worker.replace('__VERSION__',version).replace('__FILES__',JSON.stringify(manifest)).replace('__PORTRAITS__',JSON.stringify(portraits)));
+console.log('Production '+version+': '+(manifest.length+portraits.length)+' cached URLs.');
