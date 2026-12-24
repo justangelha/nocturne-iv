@@ -1,6 +1,6 @@
 import {patients, categories, patientById, portraitPath} from './cases.mjs';
 import {chapters, endings, events, rooms, reference, sources} from './reference.mjs';
-import {badges, buy, campaignIds, campaignReady, completed, decide, defaultSave, ending, level, locked, maxNote, maxSaveBytes, parseSave, skip, start} from './engine.mjs';
+import {badges, buy, campaignIds, campaignReady, completed, decide, defaultSave, ending, level, locked, maxNote, maxSaveBytes, parseSave, skip, start, replay} from './engine.mjs';
 import {loadSave, persist, erase} from './storage.mjs';
 import {el, icon, button, tag, pic, paragraph, title, empty, card, field, bar, external, ageText} from './ui.mjs';
 import {renderVisit, resultView} from './visit.mjs';
@@ -239,11 +239,16 @@ function note() {
     card('stack',field('Заметки текущего слота',el('textarea',{rows:14,maxlength:maxNote,value:s.note,placeholder:'Что стоит уточнить на следующем приёме?',on:{input:e=>{s.note=e.target.value;save();}}})),
       paragraph('Записывается на этом устройстве при вводе.','small muted'))];
 }
+function practice(record,step){
+  if(!replay(slot(),record,step)){announce('Сначала завершите текущую встречу.');return;}
+  view.topic=0;view.tab='talk';view.typingAction=-1;
+  save();go('visit');
+}
 function archive(){
   const list=slot().history, selected=list[archiveId];
   return [title('ЖУРНАЛ','Архив приёмов','История решений и разбор завершённых бесед.'),
     selected?card('stack',button('← К списку приёмов',()=>{archiveId=null;draw(true);},'text-button'),
-      el('h2',null,patientById(selected.id).name+(selected.follow?' · повторный приём':'')),resultView(patientById(selected.id),selected)):null,
+      el('h2',null,patientById(selected.id).name+(selected.follow?' · повторный приём':'')),resultView(patientById(selected.id),selected,step=>practice(selected,step))):null,
     !selected?list.length?card('queue',list.map((r,i)=>{
       const p=patientById(r.id);
       return button([pic(portraitPath(p.id),'','portrait-thumb'),el('span',{class:'person-name'},el('strong',null,p.name),el('small',null,r.follow?'Повторный визит':'Первичный визит')),
@@ -312,7 +317,7 @@ function screen(){
     const s=slot();
     if(!s.current) return empty('Активного приёма пока нет.',button('К расписанию',()=>go('home'),'primary'));
     return renderVisit({route,s,p:patientById(s.current.id),v:s.current,view,update,draw,go,announce,
-      motion:state.motion,typing:state.typing,leave:()=>{s.current=null;save();go('home');}});
+      motion:state.motion,typing:state.typing,replay:step=>practice(s.current,step),leave:()=>{s.current=null;save();go('home');}});
   }
   return {home,campaign,patients:patientsScreen,library,clinic,career,badges:badgeScreen,note,archive,settings,about}[route]();
 }

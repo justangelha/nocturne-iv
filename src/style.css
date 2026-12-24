@@ -266,3 +266,23 @@ dialog::backdrop {background:#182720bd;backdrop-filter:blur(4px)}
   .chat {max-height:280px}
   .section-head h2 {font-size:1.27rem}
 }
+.assessment .choice>p,.assessment .choice>small {padding-left:28px}
+.summary-list p {margin-block:9px}
+.result .choice {margin-top:8px}
+.result ul {margin:0;padding-left:22px}
+.result li+li {margin-top:5px}
+.result .bubble {margin-block:9px}
+.result .doctor {margin-left:auto}
+.hints {padding-block:10px}
+.hints .secondary {margin-top:8px}
+@media (max-width:520px) {
+  .patient-info .eyebrow {letter-spacing:.07em}
+  .patient-panel {grid-template-columns: minmax(74px,.5fr) minmax(0,1.4fr)}
+  .score-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .choice-list .choice {font-size:1rem}
+  .talk {padding-inline:13px}
+  .chat {max-height:240px}
+  .topics {gap:4px}
+  .topics button {padding:6px 9px}
+  .assessment .choice>p,.assessment .choice>small {padding-left:0}
+}

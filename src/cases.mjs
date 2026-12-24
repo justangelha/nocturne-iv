@@ -3,49 +3,175 @@ import b from './cases-b.mjs';
 import c from './cases-c.mjs';
 import d from './cases-d.mjs';
 import e from './cases-e.mjs';
-import {reference, topics} from './reference.mjs';
+import first from './first-visits.mjs';
+import profiles from './profiles.mjs';
+import followups from './followups.mjs';
+import {reference} from './reference.mjs';
 
 /** @type {[string, number][]} */
 export const categories = [
   ['Начальные',15], ['Средние',30], ['Дифференциальные',25],
   ['Сопутствующие',10], ['Соматические',5], ['Без расстройства',5], ['Закрытые досье',10]
 ];
+export const topics=['Последний случай','Время','Переживания','Обычный день','Обстоятельства','Уточнения','Границы'];
+const questions = [
+  ['Что произошло в последний раз?', 'Где вы тогда были?', 'И что вы сделали?'],
+  ['Когда вы впервые это заметили?', 'Как часто это бывает сейчас?', 'А когда вам было легче?'],
+  ['С чего всё начинается?', 'О чём вы тогда думаете?', 'А потом что происходит?'],
+  ['Как это отражается на работе?', 'А дома что изменилось?', 'Что у вас по-прежнему получается?'],
+  ['Когда это особенно заметно?', 'Как было раньше?', 'А близкие что замечают?'],
+  [],
+  ['Что вам сейчас важнее всего?', 'Кто ещё знает, что вы здесь?', 'Есть что-то, что вы хотели бы оставить между нами?']
+];
+const followQuestions=[
+  'Что изменилось с нашей последней встречи?', 'А как было в последний раз?', 'Как часто сейчас это бывает?',
+  'Что стало легче?', 'А что всё ещё беспокоит?', 'Что заметили близкие или коллеги?', 'Что вам важно обсудить сегодня?'
+];
+const rows=text=>text.trim().split('\n').map(line=>line.split('|'));
+const scripts=new Map([a,b,c,d,e].flatMap(rows).map(row=>[Number(row[0]),row]));
+const repeated=new Map(rows(followups).map(row=>[Number(row[0]),row]));
+const numberKey=(id)=>'q'+id;
 
-export const patients = [a,b,c,d,e].flatMap(part => part.trim().split('\n')).map((line, index) => {
-  const values = line.split('|');
-  const [name,age,job,trait,bio,opening,time,pattern,impact,context,contrast,consent,document,code,analysis,followup=''] = values;
-  if (values.length < 15 || values.length > 16 || values.slice(0,15).some(value => !value)) throw new Error('Поля досье: '+name);
-  const [clinical, warning=''] = code.split('!');
-  const [hypotheses, action] = clinical.split('^');
-  const [correct, ...alternatives] = hypotheses.split('/');
-  const expected = correct.split('+');
-  const options = [...expected, ...alternatives];
-  const tactic = action || (expected.includes('none') || expected.includes('hold') ? 'observe' : 'plan');
-  if (options.some(key => !Object.hasOwn(reference,key)) || new Set(options).size !== options.length) throw new Error('Гипотезы: '+name);
-  const id = index + 1;
-  let boundary = 0;
-  const category = categories.find(([,count]) => (boundary += count) >= id)?.[0];
-  const facts = [opening,time,pattern,impact,context,contrast,consent];
-  const echoes = [context,contrast,time,pattern,impact,context,contrast];
-  const guarded = [
-    'Мне пока проще объяснить, что я сказал в начале.',
-    'Точную дату не обещал. Здесь важно не исказить порядок.',
-    'Мне нужна пауза. Ощущение трудно описывать под давлением.',
-    'Подождите. То, что не получается, не расскажет всё обо мне.',
-    'Одного виноватого я сейчас не назову.',
-    'Боюсь отвечать списком. Я не всё могу вспомнить сразу.',
-    'Так я не даю согласия на запрос.'
-  ];
-  const dialogue = topics.map(([, ...questions], topic) => ({
-    questions,
-    replies: [
-      facts[topic],
-      echoes[topic]+' '+facts[topic],
-      guarded[topic]+' '+(topic === 6 ? contrast : consent)
-    ]
+function standard(id) {
+  const [,opening,...parts]=scripts.get(id);
+  const docs=parts.pop().split('~');
+  const groups=parts.map((part,topic)=>part.split('~').map((answer,index)=>{
+    const question=topic===0 && index===0 ? null : questions[topic][index];
+    if(question) return [topic*10+index,question,answer];
+    const separator=answer.search(/[?.]/u);
+    if(separator<1)throw Error('Вопрос досье '+id);
+    return [topic*10+index,answer.slice(0,separator+1),answer.slice(separator+1)];
   }));
-  const rotation = id % options.length;
-  return {id,name,age:Number(age),job,trait,bio,opening,category,dialogue,facts,document,options:options.slice(rotation).concat(options.slice(0,rotation)),expected,tactic,warning,analysis,followup};
+  return {opening,groups,docs,extra:[]};
+}
+
+const special = {
+  1:{start:[1,5,10,16,20,22,26,28,29,30,31,32],support:[13,15,18,19],contrast:[23,29],impact:[2,7,17,18],context:[22,24,25,28]},
+  2:{start:[1,2,3,4,5,14,17,20,21,24,25,26,27,28,30,31],support:[4,8,11,12],contrast:[6,17,20,24],impact:[21,23,25],context:[16,18,26,27]},
+  3:{start:[1,2,11,14,16,17,19,23,25,28,29,30,31,32],support:[6,8,9,21,22],contrast:[15,24,26,27],impact:[29,30],context:[14,17,23,28]},
+};
+const clues={
+  1:'Как менялись настроение и интерес к привычным делам после оплаты заказа?',
+  2:'Какие приступы возникли без нагрузки и что ещё предстоит выяснить на обследовании?',
+  3:'Возникает ли такая же тревога вне проверок, в других сферах жизни?',
+};
+const gapByType={
+  dep:'Были ли отдельные периоды необычно высокой активности и короткого сна?',
+  gad:'Что происходит, когда главный повод для беспокойства уже исчез?',
+  adj:'Как меняется состояние вдали от конкретной ситуации?',
+  pan:'Есть ли связь отдельных эпизодов с нагрузкой или другими телесными обстоятельствами?',
+  ago:'Как меняется поведение при свободном выходе или с попутчиком?',
+  social:'Как проходит встреча, если человеку не нужно выступать?',
+  phob:'Возникает ли страх без конкретного предмета или ситуации?',
+  ocd:'Что происходит, если человек не повторяет проверку?',
+  ins:'Как меняется сон в свободные дни с достаточным временем для отдыха?',
+  night:'Что человек помнит о пробуждении и замечают ли близкие ночные действия?',
+  ptsd:'Какие переживания возникают при напоминании о событии и в спокойной обстановке?',
+  bip:'Чем отличались сон и энергия в отдельные периоды и что видели близкие?',
+  adhd:'Проявлялись ли эти трудности в разных обстоятельствах ещё в детстве?',
+  psy:'Когда именно возникают переживания и как они связаны со сном и настроением?',
+  med:'Что менялось в физическом состоянии, в назначениях и в обычных делах?',
+  hold:'Какие сведения ещё нужно сопоставить, прежде чем делать вывод?',
+  none:'Что изменилось в обычной жизни и сохраняются ли трудности со временем?',
+  diss:'Сохраняется ли понимание происходящего и есть ли связь с приступами страха?',
+  cog:'Что изменилось по сравнению с прежней самостоятельностью и как быстро?',
+  circ:'Как человек спит, если может выбрать время подъёма?',
+  alc:'Что происходит с употреблением в дни без встреч и рабочих трудностей?',
+  grief:'Как менялись переживания и повседневные дела в месяцы после утраты?'
+};
+const gaps={
+  20:'Проверить вторую накладную и сопоставить её с оригиналом.',
+  33:'Уточнить, повторяются ли эти звуки днём при обычном сне.',
+  41:'Уточнить у свидетеля, как долго Лида не отвечала, и сопоставить это с результатами осмотра.',
+  53:'Сверить даты изменений настроения, сна и тревоги по календарю.',
+  58:'Сопоставить время первых ощущений с ночными сменами и событиями на вечеринке.',
+  59:'Уточнить у мужа поведение ночью и обстоятельства пробуждения.',
+  61:'Выяснить, сколько семейных встреч пропущено и что изменилось после первых месяцев.',
+  62:'Сравнить сон при сменном графике и при достаточном времени для отдыха.',
+  64:'Уточнить, сохраняются ли проверки после изменения обстановки в мастерской.',
+  65:'Проверить, появляются ли звуки после отдыха и без внешнего источника.',
+  91:'Сверить время появления подозрений и изменений в назначениях.',
+  93:'Уточнить у спутницы, отвечала ли Инес на вопросы в момент провала.',
+  94:'Сопоставить даты назначений, изменения сна и подъёма активности.',
+  95:'Сопоставить эпизоды в покое с эпизодами на лестнице и дождаться медицинских сведений.',
+  98:'Проверить длительность необычного периода по календарю и графику дежурств.',
+  99:'Сверить записи о выдаче ключей и обстоятельства остальных событий.'
+};
+
+function conversation(id,story) {
+  const rule=special[id];
+  const groups=story.groups;
+  const questions=groups.flatMap((group,topic)=>group.map(([n,question,answer],index)=>{
+    const previous=group[index-1]?.[0];
+    const requires=!rule && topic===5 ? [0,20,30,40,10][index] : rule?.start.includes(n) || !index ? null : previous;
+    return {id:n,question,answer,topic,requires,branch:0};
+  }));
+  story.extra.forEach(([anchor,turns],branch)=>{
+    const base=100+branch*10;
+    turns.forEach(([question,answer],i)=>questions.push({id:base+i,question,answer,topic:questions.find(q=>q.id===anchor).topic,requires:i?base+i-1:anchor,branch:branch+1}));
+  });
+  if(id===3){
+    questions.find(q=>q.id===31).requires=30;
+  }
+  const keys=(kind,fallback)=>(rule?.[kind]??fallback).map(numberKey);
+  return {opening:story.opening,questions,docs:[0,1].map(n=>({title:story.docs[n*2],text:story.docs[n*2+1]})),
+    coverage:[keys('time',groups[1].map(q=>q[0])),keys('support',[20,21,22]),keys('impact',[30,31,32]),keys('contrast',[50,51,52,53,54])],
+    context:keys('context',[40,41,42]),goal:groups[6][0][2],boundary:groups[6].at(-1)[2]};
+}
+
+const changes=[
+  "Агата сообщила о двух утрах с обычным подъёмом и завершении одного заказа. Длительные периоды без активности сохраняются.",
+  "За три недели Лев отметил один эпизод на даче в покое. Поездки с напарником проходили спокойно.",
+  "После замены замка Мира стала реже возвращаться к двери, но чаще просматривает снимки панели.",
+  "Ринат доехал до реки с женой. Самостоятельная поездка прервана после изменения маршрута.",
+  "На двух встречах Стася ответила на заранее присланные вопросы. От вступительного выступления отказалась.",
+  "Юрий меньше беспокоился о работе во время отпуска, но продолжал переживать о поездках сына.",
+  "Дана вернулась к подработке. Новое предложение об аренде своего павильона пока не открыла.",
+  "Тихон провёл группу по закрытой лестнице. Маршрут через атриум передан коллеге.",
+  "В дневнике Нели отмечены три ночи с трудным засыпанием на неделе без ночных подъёмов к ребёнку.",
+  "Два пробуждения от сновидений в гостях у родителей. Содержание снов различалось.",
+  "Алла провела время с внуком и самостоятельно позвонила дочери. Ранние пробуждения остались.",
+  "Арсен провёл две примерки по записи. Обращения без предварительной договорённости передавал брату.",
+  "Проверки появились на новом объекте и теперь связаны также с рисунком обоев.",
+  "Марк дважды оставался на выходные один. В понедельник отметил приступ в очереди.",
+  "Эля провела встречу в новом зале с помощью волонтёра. Письма заведующего всё ещё вызывают тревогу.",
+  "В дни без поздних смен Никита продолжал долго бодрствовать ночью.",
+  "Седа зашла в депо с коллегой. Попросила сделать паузу после объявления по громкой связи.",
+  "Геннадий реже проверяет счета, но отмечает новые поводы для беспокойства.",
+  "Команда провела очную оценку. Варвара восстановила часть событий по сообщениям подруги.",
+  "Вторая накладная сверена с оригиналом, обнаружена ещё одна ошибка учёта.",
+  "Отец Марты отметил изменения в начале марта. Отказ от витрины произошёл позднее.",
+  "Школьный дневник подтверждает забытые вещи и пропуски поручений в третьем классе.",
+  "После медицинской оценки дочь сообщила об уменьшении числа эпизодов дезориентации.",
+  "Записи в календаре выставок подтверждают, что часть переживаний возникала до ночных смен.",
+  "Егор ходит через двор. Ремонт моста изменил маршрут, необходимость обходить толпу сохраняется.",
+  "Сроки подъёма по воспоминаниям Арины и по сообщениям её подруги различаются.",
+  "Платон продолжал проверки после смены объекта и в день работы с бумагами.",
+  "Соня провела разбор с другой бригадой, но пропустила первое собрание нового руководителя.",
+  "Две спокойные ночи после выдачи заказов сменились трудностями со сном в выходные.",
+  "Вера отобрала фотографии для выставки. Звуки, напоминающие о происшествии на озере, по-прежнему вызывают тревогу."
+];
+function revisit(id,primary) {
+  const line=repeated.get(id);
+  if(!line)return null;
+  const [,opening,...answers]=line;
+  const topics=[1,0,1,3,2,4,5];
+  const questions=answers.map((answer,i)=>({id:i,question:followQuestions[i],answer,topic:topics[i],requires:null,branch:0}));
+  return {opening,questions,docs:[
+    {title:'Запись первой встречи',text:primary.docs[0].text},
+    {title:'Что изменилось между встречами',text:changes[id-1]}
+  ],coverage:[['q0','q2'],['q1','q4'],['q3','q5'],['q6','q4']],context:['q5'],goal:answers[6],boundary:primary.boundary};
+}
+export const patients = rows(profiles).map(([idText,name,age,job,bio,expectedText,optionText,tactic,warning,analysis])=>{
+  const id=Number(idText),expected=expectedText.split('+'),options=[...new Set([...optionText.split('/'),'hold'])];
+  if(options.some(key=>!Object.hasOwn(reference,key))||new Set(options).size!==options.length)throw Error('Гипотезы: '+name);
+  let boundary=0;
+  const category=categories.find(([,count])=>(boundary+=count)>=id)?.[0];
+  const primary=conversation(id,first[id-1]??standard(id));
+  const followup=revisit(id,primary);
+  return {id,name,age:Number(age),job,bio,expected,options,tactic,warning,analysis,category,primary,followup,
+    gap:gaps[id]??clues[id]??gapByType[expected[0]]};
 });
-export const patientById = id => patients[id-1];
-export const portraitPath = (id, expression = 'neutral') => './assets/portraits/'+id+'-'+expression+'.svg';
+export const patientById=id=>patients[id-1];
+export const interviewFor=v=>v.follow?patientById(v.id).followup:patientById(v.id).primary;
+export const portraitPath=(id,expression='neutral')=>'./assets/portraits/'+id+'-'+expression+'.svg';

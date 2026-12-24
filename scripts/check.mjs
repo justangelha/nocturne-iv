@@ -8,14 +8,42 @@ assert.equal(patients.length,100);
 assert.equal(patients.filter(p=>p.followup).length,30);
 assert.equal(new Set(patients.map(p=>p.name)).size,100);
 assert.equal(new Set(patients.map(p=>p.bio)).size,100);
-assert.equal(new Set(patients.map(p=>p.document)).size,100);
+assert.equal(new Set(patients.map(p=>p.primary.docs[0].text)).size,100);
 assert.deepEqual(categories.map(([name])=>patients.filter(p=>p.category===name).length),categories.map(([,n])=>n));
 assert.equal(patients.filter(p=>p.category==='Сопутствующие'&&p.expected.length===2).length,10);
 assert.equal(patients.filter(p=>p.category==='Соматические'&&p.expected.includes('med')).length,5);
 assert.equal(patients.filter(p=>p.category==='Без расстройства'&&p.expected.includes('none')).length,5);
-const replies=patients.flatMap(p=>p.dialogue.flatMap(t=>t.replies));
-assert.equal(replies.length,2100);
-assert.equal(new Set(replies).size,2100);
+const phrases=new Map();
+let replyCount=0;
+for(const p of patients) {
+  assert.ok(p.primary.questions.length>=23,p.name);
+  if(p.followup)assert.ok(p.followup.questions.length>=7);
+  for(const scene of [p.primary,p.followup].filter(Boolean)){
+    const ids=new Set(scene.questions.map(q=>q.id));
+    assert.equal(ids.size,scene.questions.length,p.name);
+    assert.ok(scene.docs.length===2 && scene.docs.every(d=>d.title&&d.text));
+    assert.ok(scene.coverage.every(keys=>keys.length>0&&keys.every(key=>ids.has(Number(key.slice(1))))));
+    for(const q of scene.questions){
+      assert.ok(q.question.trim()&&q.answer.trim(),p.name);
+      const visited=new Set([q.id]);
+      let next=q.requires;
+      while(next!==null){
+        assert.ok(ids.has(next)&&!visited.has(next),'Недоступный вопрос '+p.id+' '+q.id);
+        visited.add(next);
+        next=scene.questions.find(x=>x.id===next).requires;
+      }
+    }
+    for(const reply of [scene.opening,...scene.questions.map(q=>q.answer)]){
+      replyCount++;
+      const words=reply.toLowerCase().match(/[а-яё]+/gu)??[];
+      for(let i=0;i<words.length-4;i++){
+        const key=words.slice(i,i+5).join(' ');
+        assert.ok(!phrases.has(key),'Повтор у '+p.id+' и '+phrases.get(key)+' — '+key);
+        phrases.set(key,p.id);
+      }
+    }
+  }
+}
 assert.equal(chapters.length,8);
 assert.equal(new Set(chapters.flatMap(c=>c[6].map(choice=>choice[4]))).size,24);
 const campaign=chapters.flatMap(c=>c[2]);
@@ -25,7 +53,7 @@ for(const p of patients) {
   assert.ok(p.age>=18&&p.age<=110);
   assert.ok(p.expected.every(x=>p.options.includes(x)));
   assert.ok(p.tactic in tactics);
-  assert.ok(p.dialogue.every(t=>t.replies.length===3&&t.replies.every(x=>x.length>16)));
+  assert.ok(p.gap && p.analysis);
 }
 const src=await readdir('src');
 for(const name of src) {
@@ -35,4 +63,4 @@ for(const name of src) {
 const html=await readFile('index.html','utf8');
 assert.match(html,/default-src 'none'/);
 assert.doesNotMatch(html,/<script[^>]*>\s*[^<\s]|\son\w+=/u);
-console.log('100 dossiers, 2,100 distinct dialogue responses, 30 follow-up records, 24 campaign choices.');
+console.log('100 dossiers, '+replyCount+' patient lines, 30 follow-up records, 24 campaign choices.');

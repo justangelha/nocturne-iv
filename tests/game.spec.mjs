@@ -17,21 +17,19 @@ test('A complete appointment links interview, documents, grade, archive, follow-
   await play(page);
   await page.getByRole('button',{name:'Начать смену'}).click();
   await expect(page.getByRole('heading',{name:'Агата Северцева'})).toBeVisible();
-  for(const name of ['Время','Переживания','Повседневность','Обстоятельства']){
+  for(const [name,id] of [['Время',10],['Переживания',13],['Обычный день',5],['Обычный день',6],['Обычный день',7],['Обстоятельства',22],['Обстоятельства',23]]){
     await page.getByRole('button',{name,exact:true}).click();
-    await page.getByRole('button',{name:/Открытый вопрос/}).click();
+    await page.locator('#q-'+id).click();
   }
   await page.getByRole('button',{name:'Медицинская карта'}).click();
-  await page.getByRole('button',{name:'Изучить направление'}).click();
-  await page.getByRole('button',{name:'Запросить результаты'}).click();
+  await page.getByRole('button',{name:'Прочитать запись'}).click();
+  await page.getByRole('button',{name:'Спросить согласие'}).click();
+  await page.getByRole('button',{name:'Открыть запись'}).click();
   await page.getByRole('button',{name:'К приёму',exact:false}).click();
   await page.getByRole('button',{name:'Решение',exact:true}).click();
-  await page.getByRole('button',{name:'Депрессивный эпизод'}).click();
-  for(const name of [/^Время Это/,/^Переживания На/,/^Повседневность Перестала/]){
-    await page.getByRole('button',{name}).click();
+  for(const id of ['hyp-dep','evidence-q13','evidence-q23','evidence-q7','tactic-plan','privacy-ask']){
+    await page.locator('#'+id).click();
   }
-  await page.getByRole('button',{name:/^Согласовать следующий шаг/}).click();
-  await page.getByRole('button',{name:/Согласовать участие пациента/}).click();
   await page.getByRole('button',{name:'Завершить приём'}).click();
   await expect(page.getByText('20 / 20',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Закончить разбор'}).click();
@@ -41,11 +39,11 @@ test('A complete appointment links interview, documents, grade, archive, follow-
   await go(page,'Пациенты');
   await page.getByLabel('Категория').selectOption('repeat');
   await page.getByRole('button',{name:/Агата Северцева/}).click();
-  await expect(page.getByText(/Через три недели принесла выкрасы/)).toBeVisible();
+  await expect(page.getByText(/Я сегодня сама приехала/)).toBeVisible();
   await page.getByRole('button',{name:'Изменить тему'}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.reload();
-  await expect(page.getByText(/Через три недели принесла выкрасы/)).toBeVisible();
+  await expect(page.getByText(/Я сегодня сама приехала/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -105,4 +103,24 @@ test('Accessibility scan on the shift and core navigation',async({page},info)=>{
   await check();
   await go(page,'Пациенты');
   await check();
+});
+test('The second hypothesis can be an alternative or a separate diagnosis',async({page},info)=>{
+  test.skip(info.project.name!=='chromium','The decision path runs in desktop Chromium.');
+  await play(page);
+  await go(page,'Пациенты');
+  await page.getByLabel('Поиск').fill('Мира Василькова');
+  await page.getByRole('button',{name:/Мира Василькова/}).click();
+  for(const [topic,ids] of [['Время',[16]],['Переживания',[19,20,21,22]],['Обычный день',[29]],['Уточнения',[25,26,27]]]){
+    await page.getByRole('button',{name:topic,exact:true}).click();
+    for(const id of ids) await page.locator('#q-'+id).click();
+  }
+  await page.getByRole('button',{name:'Решение',exact:true}).click();
+  for(const id of ['hyp-ocd','alt-gad','role-both','evidence-q22','evidence-q27','evidence-q29','tactic-plan','privacy-ask']){
+    await page.locator('#'+id).click();
+  }
+  await page.getByRole('button',{name:'Завершить приём'}).click();
+  await expect(page.getByText('18 / 20',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Мира беспокоится и о работе мужа/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('18 / 20',{exact:true})).toBeVisible();
 });
